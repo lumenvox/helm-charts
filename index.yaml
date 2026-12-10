@@ -1626,6 +1626,42 @@ entries:
         - name: file-store
           image: lumenvox/file-store:8.1
     apiVersion: v2
+    appVersion: 8.1.2
+    created: "2026-12-10T20:26:00.177017432Z"
+    description: LumenVox Common Components Helm chart for Kubernetes
+    digest: cf8c4f3e9b67db3e4ca8649f0cf156a699fc896603bca62b8d78e00991892509
+    home: https://lumenvox.com
+    name: lumenvox-common
+    type: application
+    urls:
+    - https://github.com/lumenvox/helm-charts/releases/download/lumenvox-common-8.1.2/lumenvox-common-8.1.2.tgz
+    version: 8.1.2
+  - annotations:
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: admin-portal
+          image: lumenvox/admin-portal:8.1
+        - name: archive
+          image: lumenvox/archive:8.1
+        - name: binary-storage
+          image: lumenvox/storage:8.1
+        - name: cloud-init-tools
+          image: lumenvox/cloud-init-tools:8.1
+        - name: configuration
+          image: lumenvox/configuration:8.1
+        - name: deployment
+          image: lumenvox/deployment:8.1
+        - name: deployment-portal
+          image: lumenvox/deployment-portal:8.1
+        - name: license
+          image: lumenvox/license:8.1
+        - name: management-api
+          image: lumenvox/management-api:8.1
+        - name: resource
+          image: lumenvox/resource:8.1
+        - name: file-store
+          image: lumenvox/file-store:8.1
+    apiVersion: v2
     appVersion: 8.1.1
     created: "2026-11-20T17:54:23.849964741Z"
     description: LumenVox Common Components Helm chart for Kubernetes
