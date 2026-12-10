@@ -57,7 +57,8 @@ spec:
             initialDelaySeconds: {{ $.Values.global.lumenvox.service.startDelaySeconds }}
             periodSeconds: {{ $.Values.global.lumenvox.probes.periodSeconds }}
           {{- end }}
-          {{- /* Requests and limits: global.neuralTts.resources, then the deprecated
+          {{- /* Requests and limits: the language's resources, then
+                 global.neuralTts.resources, then the deprecated
                  tts.neuralTtsResources (empty values use the default), then the
                  built-in default, rendered regardless of enforceReservations and
                  enforceLimits. */}}
@@ -65,12 +66,12 @@ spec:
           {{- range $k, $v := ($.Values.tts.neuralTtsResources.requests | default dict) }}
           {{- if $v }}{{ $_ := set $legacyRequests $k $v }}{{ end }}
           {{- end }}
-          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "neuralTts" "cpu" "2000m" "memory" "4000Mi" "always" true "legacy" $legacyRequests) | fromJson }}
+          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "lang" . "langResources" (dig "resources" (dict) .) "service" "neuralTts" "cpu" "3000m" "memory" "2000Mi" "always" true "legacy" $legacyRequests) | fromJson }}
           {{- $legacyLimits := dict }}
           {{- range $k, $v := ($.Values.tts.neuralTtsResources.limits | default dict) }}
           {{- if $v }}{{ $_ := set $legacyLimits $k $v }}{{ end }}
           {{- end }}
-          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "neuralTts" "kind" "limits" "cpu" "3000m" "memory" (ternary "20000Mi" "8000Mi" (eq (toString ($.Values.global.platform | default "")) "cloud")) "always" true "legacy" $legacyLimits "requests" $res) | fromJson }}
+          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "lang" . "langResources" (dig "resources" (dict) .) "service" "neuralTts" "kind" "limits" "cpu" "3200m" "memory" "4000Mi" "always" true "legacy" $legacyLimits "requests" $res) | fromJson }}
           resources:
             requests:
               {{- if $res.cpu }}

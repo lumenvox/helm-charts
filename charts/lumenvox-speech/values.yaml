@@ -132,6 +132,7 @@ global:
       orVectorZero: true
       selector: ""
     fallback:
+      enabled: true
       failureThreshold: 3
       replicas: ""
       behavior: ""
@@ -157,6 +158,9 @@ probes:
   asrStartupFailureThreshold: 12
   transcribeRealtimeStartupFailureThreshold: 12
   transcribeBatchStartupFailureThreshold: 36
+  # itn loads its models before reporting ready, which can take well over a minute
+  # on a node that hasn't pulled the image yet.
+  itnStartupFailureThreshold: 24
   # grammar and legacy TTS open their health port only after loading their
   # configuration, which can take several minutes.
   grammarStartupFailureThreshold: 45
@@ -170,7 +174,7 @@ asr:
   # Sets ASR_SETTINGS__MAX_ACTIVE_REQUESTS (concurrent requests per pod). Empty
   # leaves it unset so the service uses its built-in default. When GPU is on for
   # a language, global.gpu.<service>.maxActiveRequests (or the per-language
-  # services.<service>.gpu.maxActiveRequests) wins over this.
+  # services.<service>.gpu.maxActiveRequests) takes precedence.
   maxActiveRequests: ""
 
 transcribeRealtime:
@@ -180,21 +184,21 @@ transcribeRealtime:
   # FLOWSENSE_GATE env vars to "1"; false (default) sets both to "0".
   enableFlowSense: false
   # Granular overrides. When set to a non-empty QUOTED string ("0"/"1"),
-  # each wins over enableFlowSense for its env var; leave empty ("") to
+  # each takes precedence over enableFlowSense for its env var; leave empty ("") to
   # derive from enableFlowSense.
   flowSenseEnabled: ""
   flowSenseGate: ""
   # Sets ASR_SETTINGS__MAX_ACTIVE_REQUESTS (concurrent requests per pod). Empty
   # leaves it unset so the service uses its built-in default. When GPU is on for
   # a language, global.gpu.<service>.maxActiveRequests (or the per-language
-  # services.<service>.gpu.maxActiveRequests) wins over this.
+  # services.<service>.gpu.maxActiveRequests) takes precedence.
   maxActiveRequests: ""
 
 transcribeBatch:
   # Sets ASR_SETTINGS__MAX_ACTIVE_REQUESTS (concurrent requests per pod). Empty
   # leaves it unset so the service uses its built-in default. When GPU is on for
   # a language, global.gpu.<service>.maxActiveRequests (or the per-language
-  # services.<service>.gpu.maxActiveRequests) wins over this.
+  # services.<service>.gpu.maxActiveRequests) takes precedence.
   maxActiveRequests: ""
   # PodDisruptionBudget per transcribe-batch-<lang> deployment. Stops a voluntary
   # eviction (e.g. Karpenter consolidation) from removing the last ready pod while
@@ -218,13 +222,13 @@ tts:
   watermarking:
     enabled: true
     level: strict
-  # Optional: override neural-tts resources. When not set, platform "cloud" uses limits cpu: 3000m, memory: 20000Mi
+  # Optional: override neural-tts resources. Defaults:
   #  requests:
-  #    cpu: 2000m
-  #    memory: 4000Mi
-  #  limits:
   #    cpu: 3000m
-  #    memory: 8000Mi
+  #    memory: 2000Mi
+  #  limits:
+  #    cpu: 3200m
+  #    memory: 4000Mi
   neuralTtsResources: {}
 
 lumenvoxApi:

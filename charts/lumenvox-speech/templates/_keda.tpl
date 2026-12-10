@@ -33,9 +33,9 @@ Usage:
 {{- $svcCfg := dig $service "autoscaling" (dict) $root.Values.global }}
 {{- $keda := $root.Values.global.keda }}
 {{- $ns := default $root.Release.Namespace $root.Values.global.defaultNamespace }}
-{{- $kedaDefaults := dict "pollingInterval" (dig "pollingInterval" "" $keda) "cooldownPeriod" (dig "cooldownPeriod" "" $keda) "scaleDownStabilizationSeconds" (dig "scaleDownStabilizationSeconds" "" $keda) "failureThreshold" (dig "fallback" "failureThreshold" "" $keda) "fallbackReplicas" (dig "fallback" "replicas" "" $keda) "fallbackBehavior" (dig "fallback" "behavior" "" $keda) "selector" (dig "query" "selector" "" $keda) "orVectorZero" (dig "query" "orVectorZero" true $keda) "metricType" (dig "metricType" "" $keda) }}
+{{- $kedaDefaults := dict "pollingInterval" (dig "pollingInterval" "" $keda) "cooldownPeriod" (dig "cooldownPeriod" "" $keda) "scaleDownStabilizationSeconds" (dig "scaleDownStabilizationSeconds" "" $keda) "failureThreshold" (dig "fallback" "failureThreshold" "" $keda) "fallbackReplicas" (dig "fallback" "replicas" "" $keda) "fallbackBehavior" (dig "fallback" "behavior" "" $keda) "fallbackEnabled" (dig "fallback" "enabled" true $keda) "selector" (dig "query" "selector" "" $keda) "orVectorZero" (dig "query" "orVectorZero" true $keda) "metricType" (dig "metricType" "" $keda) }}
 {{- $cfg := dict }}
-{{- range $f := list "enabled" "minReplicas" "maxReplicas" "threshold" "gpuThreshold" "fallbackReplicas" "failureThreshold" "fallbackBehavior" "pollingInterval" "cooldownPeriod" "scaleDownStabilizationSeconds" "pausedReplicas" "metric" "metricName" "metricType" "selector" "selectorLabels" "orVectorZero" "pendingMetric" "pendingSelector" "pendingSelectorLabels" "extraTriggers" "query" "transcriptionThreshold" }}
+{{- range $f := list "enabled" "minReplicas" "maxReplicas" "threshold" "gpuThreshold" "fallbackReplicas" "failureThreshold" "fallbackBehavior" "fallbackEnabled" "pollingInterval" "cooldownPeriod" "scaleDownStabilizationSeconds" "pausedReplicas" "metric" "metricName" "metricType" "selector" "selectorLabels" "orVectorZero" "pendingMetric" "pendingSelector" "pendingSelectorLabels" "extraTriggers" "query" "transcriptionThreshold" }}
 {{- $v := "" }}
 {{- if hasKey $langCfg $f }}{{ $v = index $langCfg $f }}
 {{- else if hasKey $svcCfg $f }}{{ $v = index $svcCfg $f }}
@@ -71,22 +71,13 @@ Usage:
 {{- if eq (toString $keda.prometheus.serverAddress) "" }}
 {{- fail (printf "\n\n%s: global.keda.prometheus.serverAddress is required when global.keda.enabled is true." $at) }}
 {{- end }}
-{{- if and (eq (toString $cfg.fallbackReplicas) "") (eq (toString (dig "requireFallback" false $keda)) "true") }}
-{{- fail (printf "\n\n%s: global.keda.requireFallback is true but no fallback replicas are set. Set global.keda.fallback.replicas or fallbackReplicas." $at) }}
-{{- end }}
-{{- if ne (toString $cfg.fallbackBehavior) "" }}
-{{- if not (has (toString $cfg.fallbackBehavior) (list "static" "currentReplicas" "currentReplicasIfHigher" "currentReplicasIfLower")) }}
-{{- fail (printf "\n\n%s: fallback behavior %q is not supported. Use static, currentReplicas, currentReplicasIfHigher or currentReplicasIfLower." $at (toString $cfg.fallbackBehavior)) }}
-{{- end }}
-{{- if eq (toString $cfg.fallbackReplicas) "" }}
-{{- fail (printf "\n\n%s: fallback behavior needs fallback replicas. Set global.keda.fallback.replicas or fallbackReplicas." $at) }}
-{{- end }}
-{{- end }}
 {{- $metrics := dict "asr" "asr_active_asr_requests" "transcribeRealtime" "transcribe_realtime_active_requests" "transcribeBatch" "transcribe_batch_active_requests" "itn" "transcribe_realtime_active_transcription_requests" "neuralTts" "tts_active_requests" "grammar" "grammar_active_grammars" "vad" "vad_active_requests" "session" "session_active_streams" "lumenvoxApi" "lumenvox_api_active_requests" "diarization" "diarization_active_requests" "lid" "lid_active_requests" }}
 {{- $metric := ternary (index $metrics $service) (toString $cfg.metric) (eq (toString $cfg.metric) "") }}
 {{- $mode := ternary (ternary "app" "namespace" (and $looped (ne $service "itn"))) (toString $cfg.selector) (eq (toString $cfg.selector) "") }}
+{{- $query := toString $cfg.query }}
+{{- if eq $query "" }}
 {{- $selector := include "lumenvox-speech.KEDA_SELECTOR" (dict "at" $at "mode" $mode "labels" $cfg.selectorLabels "looped" $looped "langCount" $langCount "deployment" $name "namespace" $ns "language" (toString (dig "name" "" $lang))) | trim }}
-{{- $query := include "lumenvox-speech.KEDA_TERM" (dict "metric" $metric "selector" $selector "orVectorZero" $cfg.orVectorZero) | trim }}
+{{- $query = include "lumenvox-speech.KEDA_TERM" (dict "metric" $metric "selector" $selector "orVectorZero" $cfg.orVectorZero) | trim }}
 {{- if ne (toString $cfg.pendingMetric) "" }}
 {{- if and $looped (gt $langCount 1) }}
 {{- fail (printf "\n\n%s: pending gauges have no language label, so pendingMetric is not supported with %d languages. Set it only when one language is deployed." $at $langCount) }}
@@ -95,7 +86,7 @@ Usage:
 {{- $pendingSelector := include "lumenvox-speech.KEDA_SELECTOR" (dict "at" $at "mode" $pendingMode "labels" $cfg.pendingSelectorLabels "looped" false "langCount" 1 "deployment" $name "namespace" $ns "language" (toString (dig "name" "" $lang))) | trim }}
 {{- $query = printf "%s + %s" $query (include "lumenvox-speech.KEDA_TERM" (dict "metric" $cfg.pendingMetric "selector" $pendingSelector "orVectorZero" $cfg.orVectorZero) | trim) }}
 {{- end }}
-{{- if ne (toString $cfg.query) "" }}{{ $query = toString $cfg.query }}{{ end }}
+{{- end }}
 {{- $extra := list }}
 {{- if hasKey $langCfg "extraTriggers" }}{{ $extra = index $langCfg "extraTriggers" }}
 {{- else if hasKey $svcCfg "extraTriggers" }}{{ $extra = index $svcCfg "extraTriggers" }}
@@ -103,6 +94,33 @@ Usage:
 {{- if kindIs "invalid" $extra }}{{ $extra = list }}{{ end }}
 {{- if and $extra (not (kindIs "slice" $extra)) }}
 {{- fail (printf "\n\n%s: extraTriggers must be a list of {metric, threshold, ...} entries." $at) }}
+{{- end }}
+{{- $fbReplicas := toString $cfg.fallbackReplicas }}
+{{- $fbBehavior := toString $cfg.fallbackBehavior }}
+{{- if ne $fbBehavior "" }}
+{{- if not (has $fbBehavior (list "static" "currentReplicas" "currentReplicasIfHigher" "currentReplicasIfLower")) }}
+{{- fail (printf "\n\n%s: fallback behavior %q is not supported. Use static, currentReplicas, currentReplicasIfHigher or currentReplicasIfLower." $at $fbBehavior) }}
+{{- end }}
+{{- end }}
+{{- if and (eq $fbReplicas "") (ne (toString $cfg.fallbackEnabled) "false") }}
+{{- $types := list (toString $cfg.metricType) }}
+{{- range $t := $extra }}
+{{- if and (kindIs "map" $t) (hasKey $t "metricType") }}{{ $types = append $types (toString (index $t "metricType")) }}{{ end }}
+{{- end }}
+{{- $averageOnly := true }}
+{{- range $mt := $types }}
+{{- if not (has $mt (list "" "AverageValue")) }}{{ $averageOnly = false }}{{ end }}
+{{- end }}
+{{- if $averageOnly }}
+{{- $fbReplicas = toString (int $cfg.minReplicas) }}
+{{- if eq $fbBehavior "" }}{{ $fbBehavior = "currentReplicasIfHigher" }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if and (eq $fbReplicas "") (eq (toString (dig "requireFallback" false $keda)) "true") }}
+{{- fail (printf "\n\n%s: global.keda.requireFallback is true but no fallback replicas are set. Set global.keda.fallback.replicas or fallbackReplicas, or turn on global.keda.fallback.enabled." $at) }}
+{{- end }}
+{{- if and (ne $fbBehavior "") (eq $fbReplicas "") }}
+{{- fail (printf "\n\n%s: fallback behavior needs fallback replicas. Set global.keda.fallback.replicas or fallbackReplicas, or turn on global.keda.fallback.enabled." $at) }}
 {{- end }}
 ---
 apiVersion: keda.sh/v1alpha1
@@ -125,12 +143,12 @@ spec:
   {{- end }}
   minReplicaCount: {{ int $cfg.minReplicas }}
   maxReplicaCount: {{ int $cfg.maxReplicas }}
-  {{- if ne (toString $cfg.fallbackReplicas) "" }}
+  {{- if ne $fbReplicas "" }}
   fallback:
     failureThreshold: {{ int (default 3 $cfg.failureThreshold) }}
-    replicas: {{ int $cfg.fallbackReplicas }}
-    {{- if ne (toString $cfg.fallbackBehavior) "" }}
-    behavior: {{ $cfg.fallbackBehavior }}
+    replicas: {{ int $fbReplicas }}
+    {{- if ne $fbBehavior "" }}
+    behavior: {{ $fbBehavior }}
     {{- end }}
   {{- end }}
   {{- if ne (toString $cfg.scaleDownStabilizationSeconds) "" }}
@@ -173,7 +191,8 @@ spec:
 
 {{- /*
 The label selector (text between the braces). Inputs: at, mode, labels, looped,
-langCount, deployment, namespace, language. A non-empty `labels` map wins over `mode`.
+langCount, deployment, namespace, language. A non-empty `labels` map takes
+precedence over `mode`.
 */}}
 {{- define "lumenvox-speech.KEDA_SELECTOR" }}
 {{- $parts := list }}

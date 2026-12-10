@@ -7,7 +7,7 @@ Inputs (dict): root, service (key under global), name (Deployment name), and
 optionally langCfg (the language's podMonitor overrides).
 
 Each field resolves from langCfg, then global.<service>.podMonitor, then
-global.podMonitor; labels merge key by key, the more specific value winning.
+global.podMonitor; labels merge key by key, the more specific value takes precedence.
 
 target:
   app    container http port, /metrics

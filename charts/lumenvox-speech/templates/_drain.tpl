@@ -1,10 +1,11 @@
 {{- /*
-Resolves drainTimeoutSeconds for asr, transcribeRealtime, transcribeBatch, session
-and lumenvoxApi from langCfg, then global.<service>.
+Resolves drainTimeoutSeconds for asr, transcribeRealtime, transcribeBatch, session,
+lumenvoxApi, vad, itn and grammar from langCfg, then global.<service>.
 
 Inputs (dict): root, service (key under global), name (Deployment name, for
 errors), grace (terminationGracePeriodSeconds when no drain is set), and
-optionally langCfg (the language's services.<service> entry).
+optionally langCfg (the language's services.<service> entry, or the itnLanguages
+entry) with langAt (its path in errors; default asrLanguages[].services.<service>).
 
 When set, terminationGracePeriodSeconds becomes the larger of grace and
 preStop (15) + drainTimeoutSeconds + 30. Returns JSON
@@ -23,7 +24,7 @@ Usage:
 {{- range $i, $l := list $langCfg $svcCfg }}
 {{- if and (eq (toString $v) "") (hasKey $l "drainTimeoutSeconds") (not (kindIs "invalid" (index $l "drainTimeoutSeconds"))) }}
 {{- $v = index $l "drainTimeoutSeconds" }}
-{{- $at = ternary (printf "asrLanguages[].services.%s" $.service) (printf "global.%s" $.service) (eq $i 0) }}
+{{- $at = ternary ($.langAt | default (printf "asrLanguages[].services.%s" $.service)) (printf "global.%s" $.service) (eq $i 0) }}
 {{- end }}
 {{- end }}
 {{- $seconds := toString $v }}

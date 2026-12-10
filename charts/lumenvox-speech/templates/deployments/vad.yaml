@@ -19,8 +19,9 @@ spec:
         prometheus.io/port: '5110'
 {{- include "lumenvox-common.serviceMeshAnnotations" . | indent 8 }}
 {{- include "lumenvox-common.POD_ANNOTATIONS" (dict "root" $ "service" "vad" "name" "vad") }}
+{{- $drain := include "lumenvox-speech.DRAIN" (dict "root" $ "service" "vad" "name" "vad" "grace" 165) | fromJson }}
     spec:
-      terminationGracePeriodSeconds: 90
+      terminationGracePeriodSeconds: {{ $drain.grace }}
       containers:
         - name: vad
           image: {{ .Values.image.repository | default .Values.global.image.repository }}/vad{{ .Values.image.tag | default .Values.global.image.tag }}
@@ -46,8 +47,8 @@ spec:
             initialDelaySeconds: {{ .Values.global.lumenvox.service.startDelaySeconds }}
             periodSeconds: {{ .Values.global.lumenvox.probes.periodSeconds }}
           {{- end }}
-          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "vad" "cpu" "500m" "memory" "250Mi") | fromJson }}
-          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "vad" "kind" "limits" "cpu" "1000m" "memory" "1000Mi" "requests" $res) | fromJson }}
+          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "vad" "cpu" "200m" "memory" "400Mi") | fromJson }}
+          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "vad" "kind" "limits" "cpu" "2500m" "memory" "1500Mi" "requests" $res) | fromJson }}
           resources:
             requests:
               {{- if $res.cpu }}
@@ -78,6 +79,10 @@ spec:
             {{- end }}
           env:
             {{- with (include "lumenvox-common.otelEnv" (dict "root" $ "service" "vad") | trim) }}{{ . | nindent 12 }}{{- end }}
+            {{- if $drain.seconds }}
+            - name: DRAIN_TIMEOUT_SECONDS
+              value: '{{ $drain.seconds }}'
+            {{- end }}
             {{- if not .Values.global.rabbitmq.auth.existingPasswordSecret }}
             - name: rabbitmq-password
               value: '{{ .Values.global.rabbitmq.auth.password }}'
