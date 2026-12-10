@@ -40,8 +40,8 @@ spec:
             initialDelaySeconds: {{ .Values.global.lumenvox.service.startDelaySeconds }}
             periodSeconds: {{ .Values.global.lumenvox.probes.periodSeconds }}
           {{- end }}
-          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "managementApi" "cpu" "50m" "memory" "50Mi") | fromJson }}
-          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "managementApi" "kind" "limits" "cpu" "100m" "memory" "100Mi" "requests" $res) | fromJson }}
+          {{- $res := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "managementApi" "cpu" "100m" "memory" "200Mi") | fromJson }}
+          {{- $lim := include "lumenvox-common.RESOLVE_SERVICE_RESOURCES" (dict "root" $ "service" "managementApi" "kind" "limits" "cpu" "200m" "memory" "400Mi" "requests" $res) | fromJson }}
           resources:
             requests:
               {{- if $res.cpu }}

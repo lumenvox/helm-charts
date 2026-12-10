@@ -8,7 +8,7 @@
   on every Istio gateway (15021 /healthz/ready), so they are chart defaults
   rather than something each values file has to remember: an upgrade run
   with a values file that omits them used to strip spec.infrastructure and
-  take the endpoint down. User-supplied infrastructureAnnotations still win.
+  take the endpoint down. User-supplied infrastructureAnnotations still take precedence.
 */}}
 {{- $probeDefaults := dict }}
 {{- if and (eq .Values.global.provider "azure") $gateway.azureHealthProbeDefaults }}

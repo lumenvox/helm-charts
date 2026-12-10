@@ -17,12 +17,12 @@ Renders global.lumenvox.ingress.commonAnnotations plus grpcAnnotations or
 httpAnnotations (per "kind") onto an nginx Ingress. Each is a list of
 {name, value} entries, the same shape and defaults as 7.x values files, so
 ssl-redirect and backend-protocol come from these lists, as they did in 7.x.
-On a duplicate name, the kind-specific entry wins over the common one.
+On a duplicate name, the kind-specific entry takes precedence over the common one.
 Keys passed in "skip" are left out, for a route that writes them itself, as are
 keys starting with any "skipPrefix" entry (e.g. every auth-* key on a route that
 must never inherit authentication).
 A non-empty "allowlist" (list of CIDRs) renders whitelist-source-range from it and
-wins over any whitelist-source-range entry in the lists.
+takes precedence over any whitelist-source-range entry in the lists.
 Indentation is baked in (not left to the caller's nindent) so an empty result
 renders nothing at all.
 Usage: {{- include "lumenvox-common.nginxAnnotations" (dict "kind" "grpc" "root" $ "skip" (list "nginx.ingress.kubernetes.io/proxy-body-size")) }}
@@ -201,7 +201,7 @@ language name itself (confirmed via resource-service logs: "en" installs as
 asr_decoder_model_en_us, there is no bare asr_decoder_model_en). Extend or
 override this globally with global.asrDecoderLocaleDefaults (e.g. to add a
 newly-confirmed language everywhere at once) - global.asrLanguages[].decoderLocale
-still wins over both for a one-off exception. */}}
+still takes precedence over both for a one-off exception. */}}
 {{- $knownDecoderLocales := merge (dig "asrDecoderLocaleDefaults" (dict) $root.Values.global) (dict "en" "en_us") }}
 {{- $defaultDecoderLocale := dig $lang.name $lang.name $knownDecoderLocales }}
 {{- $baseName = dig "decoderLocale" $defaultDecoderLocale $lang }}
@@ -234,9 +234,9 @@ Resolves the effective GPU configuration for one language + service, merging:
   - global.asrLanguages[].services.<service>.gpu, which may be a bare bool
     (shorthand for overriding just `enabled`) or an object overriding any
     subset of the same fields for this one language.
-Per-language wins field-by-field; anything it doesn't set falls back to the
-global default. Returns a JSON object; callers parse it with `fromJson`
-since named templates can otherwise only return strings.
+Per-language values take precedence field by field; fields a language leaves
+unset fall back to the global default. Returns a JSON object; callers parse it
+with `fromJson` since named templates can otherwise only return strings.
 
 Usage (from inside `range .Values.global.asrLanguages` so `.` is the language):
   {{- $asrGpu := include "lumenvox-speech.RESOLVE_SERVICE_GPU" (dict "root" $ "lang" . "service" "asr") | fromJson }}
@@ -367,9 +367,10 @@ Usage:
 
 {{- /*
 Renders extra pod annotations, merged key by key from global.lumenvox.podAnnotations,
-global.<service>.podAnnotations and the language's podAnnotations (most specific
-wins). Keys the chart sets itself (prometheus.io/scrape, prometheus.io/port and the
-service mesh annotations) are reserved and fail the render.
+global.<service>.podAnnotations and the language's podAnnotations (the most
+specific takes precedence). Keys the chart sets itself (prometheus.io/scrape,
+prometheus.io/port and the service mesh annotations) are reserved and fail the
+render.
 
 Usage:
   {{- include "lumenvox-common.POD_ANNOTATIONS" (dict "root" $ "service" "grammar" "name" "grammar") }}
@@ -399,8 +400,10 @@ Usage:
 {{- /*
 Resolves the CPU and memory requests, or limits, for one service (or one language
 of the asr family). "kind" is "requests" (default) or "limits". Each field resolves
-on its own, first match wins:
-  1. global.asrLanguages[].services.<service>.resources.<kind> (pass "lang")
+on its own; the first match takes precedence:
+  1. global.asrLanguages[].services.<service>.resources.<kind> (pass "lang"), or
+     the map passed as "langResources" (pass it with "lang"; e.g. the resources
+     of a ttsLanguages entry)
   2. global.<service>.resources.<kind>
   3. "legacy" values from a deprecated key (e.g. tts.neuralTtsResources.requests)
   4. the built-in default ("cpu"/"memory"), only when the kind's flag is true
@@ -424,6 +427,7 @@ Usage:
 {{- $langReq := dict }}
 {{- if .lang }}
 {{- $langRes := dig "services" $service "resources" (dict) .lang }}
+{{- if hasKey . "langResources" }}{{ $langRes = .langResources }}{{ end }}
 {{- if kindIs "map" $langRes }}
 {{- $q := index $langRes $kind }}
 {{- if kindIs "map" $q }}{{ $langReq = $q }}{{ end }}
@@ -488,9 +492,10 @@ units (cores or bytes). Returns "" if it can't be parsed (e.g. 1e3).
 {{- end }}
 
 {{- /*
-Returns a JSON list of problems in global.<service>.resources and
-global.asrLanguages[].services.<service>.resources: only "requests" and "limits" are
-read, each may hold only cpu and memory, and each value must be a Kubernetes quantity.
+Returns a JSON list of problems in global.<service>.resources,
+global.asrLanguages[].services.<service>.resources and, for neuralTts,
+global.ttsLanguages[].resources: only "requests" and "limits" are read, each may hold
+only cpu and memory, and each value must be a Kubernetes quantity.
 
 Usage:
   {{- $problems = concat $problems (include "lumenvox-common.VALIDATE_SERVICE_RESOURCES" (dict "root" $ "services" (list "asr" "grammar")) | fromJsonArray) }}
@@ -505,6 +510,11 @@ Usage:
 {{- range $i, $lang := $root.Values.global.asrLanguages }}
 {{- $langRes := dig "services" $service "resources" (dict) $lang }}
 {{- $targets = append $targets (dict "at" (printf "global.asrLanguages[%d] (%s).services.%s.resources" $i (toString $lang.name) $service) "res" $langRes) }}
+{{- end }}
+{{- if eq $service "neuralTts" }}
+{{- range $i, $lang := $root.Values.global.ttsLanguages }}
+{{- $targets = append $targets (dict "at" (printf "global.ttsLanguages[%d] (%s).resources" $i (toString $lang.name)) "res" (dig "resources" (dict) $lang)) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- range $t := $targets }}
