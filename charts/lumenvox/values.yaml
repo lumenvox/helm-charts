@@ -133,7 +133,7 @@ global:
       # commonAnnotations plus grpcAnnotations apply to the lumenvox-api and
       # reporting-api gRPC Ingresses; commonAnnotations plus httpAnnotations to
       # admin-portal, deployment-portal, file-store, management-api and the
-      # lumenvox-api health check. A kind-specific entry wins over a common one
+      # lumenvox-api health check. A kind-specific entry takes precedence over a common one
       # with the same name. Overriding a list replaces it, so keep ssl-redirect
       # and backend-protocol in your own lists. Keys the chart manages itself can't
       # be overridden here: whitelist-source-range on any route with an allowlist,
@@ -230,8 +230,8 @@ global:
     affinity: {}
     tolerations: []
     priorityClassName: ""
-    # Extra pod annotations, merged per key (service and language win). Keys the chart
-    # sets itself (prometheus.io/*, service mesh) fail the render.
+    # Extra pod annotations, merged per key (service and language take precedence).
+    # Keys the chart sets itself (prometheus.io/*, service mesh) fail the render.
     podAnnotations: {}
     # One topologySpreadConstraint over the Deployment's own pods; fields resolve
     # language, then global.<service>.topologySpread, then here. Defaults: maxSkew 1,
@@ -446,14 +446,14 @@ global:
   #   adminPortal, archive, binaryStorage, configuration, deploymentPortal, deployment,
   #   fileStore, license, managementApi, resource (common).
   # Other keys, non-quantity values, unknown service keys and a limit below its request
-  # fail the render. Each field resolves separately, first match wins:
+  # fail the render. Each field resolves separately, the first match takes precedence:
   #   1. global.asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.resources
   #   2. global.<service>.resources
   #   3. the built-in default, only when its flag is true: enforceReservations for
   #      requests, enforceLimits for limits
   # "" omits a field. A limit without a request makes Kubernetes request the limit.
-  # neural-tts always renders its defaults (requests 2000m / 4000Mi, limits 3000m /
-  # 8000Mi or 20000Mi on platform cloud); tts.neuralTtsResources (speech chart) is
+  # neural-tts always renders its defaults (requests 3000m / 2000Mi, limits 3200m /
+  # 4000Mi); tts.neuralTtsResources (speech chart) is
   # deprecated in favour of global.neuralTts.resources.
   #
   #   asr:
@@ -493,15 +493,18 @@ global:
     query:
       orVectorZero: true
       selector: ""
-    # Applied after failureThreshold consecutive query failures. Rendered only when
-    # replicas (or fallbackReplicas per service or language) is set. behavior
+    # Applied after failureThreshold consecutive query failures. behavior
     # (fallbackBehavior per service or language; KEDA 2.17+, 2.20.1+ recommended):
     #   "" or static             keep `replicas`
     #   currentReplicas          keep the current count
     #   currentReplicasIfHigher  the higher of the current count and `replicas`
     #   currentReplicasIfLower   the lower of the current count and `replicas`
-    # Recommended: currentReplicasIfHigher with replicas = minReplicas.
+    # With enabled (fallbackEnabled per service or language) and no replicas set,
+    # a scaler's fallback is its minReplicas with currentReplicasIfHigher (or the
+    # behavior set here). Scalers with a Value or Utilization metricType get no
+    # default fallback. KEDA older than 2.17 requires enabled: false.
     fallback:
+      enabled: true
       failureThreshold: 3
       replicas: ""
       behavior: ""
@@ -510,13 +513,14 @@ global:
   # global.<service>.autoscaling. A service scales when global.keda.enabled and its own
   # enabled are true. minReplicas, maxReplicas and threshold are required. Per-language
   # settings (asrLanguages[].services.<service>.autoscaling, or `autoscaling` on an
-  # itnLanguages / ttsLanguages entry) win over the service, which wins over global.keda.
+  # itnLanguages / ttsLanguages entry) take precedence over the service, which takes
+  # precedence over global.keda.
   #   enabled, minReplicas, maxReplicas
   #   threshold               active units per pod before scaling out
   #   gpuThreshold            asr, transcribeRealtime, transcribeBatch: replaces
   #                           threshold when GPU is on; required then. About 0.75 x the
   #                           pod's capacity, below its maxActiveRequests.
-  #   fallbackReplicas, failureThreshold, fallbackBehavior, pollingInterval,
+  #   fallbackReplicas, failureThreshold, fallbackBehavior, fallbackEnabled, pollingInterval,
   #   cooldownPeriod, scaleDownStabilizationSeconds, metricName, metricType   optional
   #   pausedReplicas          optional: pauses the scaler at that count
   #   metric                  metric queried (default per service)
@@ -572,10 +576,12 @@ global:
     enabled: false
   #
   # global.<service>.drainTimeoutSeconds (asr, transcribeRealtime, transcribeBatch,
-  # session, lumenvoxApi; per language under asrLanguages[].services.<service>): whole
-  # seconds to finish in-flight work after SIGTERM. Unset uses the app default. Sets
+  # session, lumenvoxApi, vad, itn, grammar; per language under
+  # asrLanguages[].services.<service> or on an itnLanguages entry): whole seconds to
+  # finish in-flight work after SIGTERM. Unset uses the app default. Sets
   # DRAIN_TIMEOUT_SECONDS and raises terminationGracePeriodSeconds to preStop (15 s) +
-  # drain + 30 s when that exceeds 300 s. 8.0 images read it in transcribe-batch only.
+  # drain + 30 s when that exceeds the default (300 s; vad 165 s; itn and grammar 90 s).
+  # 8.0 images read it in transcribe-batch only; vad from 8.1.2.
   #
   #   transcribeBatch:
   #     drainTimeoutSeconds: 600    # grace period 645 s

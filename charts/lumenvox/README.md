@@ -78,7 +78,7 @@ For typical deployments, enable `lumenvoxSpeech` along with `lumenvoxCommon`.
 
 | Parameter      | Description                                                                                                                 | Default    |
 |----------------|-----------------------------------------------------------------------------------------------------------------------------|------------|
-| `platform`     | Cluster platform: `cloud` or `minikube`. Used for persistent volume setup and resource sizing.                              | `minikube` |
+| `platform`     | Cluster platform: `cloud` or `minikube`. Used for persistent volume setup.                                                 | `minikube` |
 | `provider`     | Platform provider: used for provider-specific optimizations. Currently only used for AWS EFS; specify `"aws"` in this case. | `""`       |
 | `volumeRoot`   | Root of persistent data location. To specify the root of the file system, use `"/."`                                        | `"/data"`  |
 | `volumeServer` | IP address of persistent data filesystem. Ignored for minikube.                                                             | `""`       |
@@ -1061,11 +1061,35 @@ Every service accepts `global.<service>.resources.requests` and `global.<service
 | Speech | `asr`, `transcribeRealtime`, `transcribeBatch`, `itn`, `grammar`, `vad`, `session`, `lumenvoxApi`, `neuralTts`, `tts`, `lid`, `nlu`, `neuron`, `diarization`, `reportingApi` |
 | Common | `adminPortal`, `archive`, `binaryStorage`, `configuration`, `deploymentPortal`, `deployment`, `fileStore`, `license`, `managementApi`, `resource` |
 
-Each field resolves independently; the first match wins:
+Each field resolves independently; the first match takes precedence:
 
-1. `global.asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.resources.<requests|limits>` (one language)
+1. `global.asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.resources.<requests|limits>`, or `resources.<requests|limits>` on a `global.ttsLanguages` entry for neural-tts (one language)
 2. `global.<service>.resources.<requests|limits>`
 3. The built-in default, rendered only when its flag is `true`: `global.lumenvox.enforceReservations` for requests, `global.lumenvox.enforceLimits` for limits
+
+Built-in defaults (CPU / memory):
+
+| Service | Requests | Limits |
+|---------|----------|--------|
+| `asr` | `1000m` / `7500Mi` | `1500m` / `9000Mi` |
+| `transcribeRealtime` | `2000m` / `9Gi` | `3000m` / `12Gi` |
+| `transcribeBatch` | `1500m` / `9Gi` | `2000m` / `12Gi` |
+| `itn` | `200m` / `1500Mi` | `1200m` / `2500Mi` |
+| `grammar` | `300m` / `600Mi` | `500m` / `1200Mi` |
+| `vad` | `200m` / `400Mi` | `2500m` / `1500Mi` |
+| `session` | `200m` / `400Mi` | `700m` / `800Mi` |
+| `lumenvoxApi` | `300m` / `600Mi` | `1750m` / `1200Mi` |
+| `neuralTts` | `3000m` / `2000Mi` | `3200m` / `4000Mi` |
+| `tts` | `5m` / `30Mi` | `100m` / `50Mi` |
+| `lid` | `4` / `512Mi` | `4` / `1536Mi` |
+| `diarization` | `4` / `768Mi` | `4` / `2Gi` |
+| `nlu` | `1000m` / `2000Mi` | `3000m` / `4000Mi` |
+| `neuron` | `200m` / `400Mi` | `400m` / `800Mi` |
+| `reportingApi` | `100m` / `200Mi` | `200m` / `400Mi` |
+| `adminPortal`, `configuration`, `deploymentPortal` | `50m` / `50Mi` | `100m` / `100Mi` |
+| `archive` | `50m` / `100Mi` | `100m` / `100Mi` |
+| `license` | `50m` / `100Mi` | `100m` / `200Mi` |
+| `binaryStorage`, `deployment`, `fileStore`, `managementApi`, `resource` | `100m` / `200Mi` | `200m` / `400Mi` |
 
 Explicit values render regardless of the flags. `""` omits a field. A pod with a limit but no request gets a request equal to the limit. The render fails if a limit is below its request, if a key other than `requests`/`limits` or `cpu`/`memory` is set, if a value is not a Kubernetes quantity, or if the service key is unknown. Voice biometrics services keep fixed resources.
 
@@ -1087,7 +1111,20 @@ global:
       limits: { cpu: "1000m", memory: "500Mi" }
 ```
 
-`neural-tts` always renders requests (default `2000m` / `4000Mi`) and limits (default `3000m` / `8000Mi`, `20000Mi` on platform `cloud`), set with `global.neuralTts.resources`. The deprecated speech-chart key `tts.neuralTtsResources` is still read; `global.neuralTts` wins per field.
+`neural-tts` always renders requests (default `3000m` / `2000Mi`) and limits (default `3200m` / `4000Mi`), set with `global.neuralTts.resources`, or per language with `resources` on a `ttsLanguages` entry. The deprecated speech-chart key `tts.neuralTtsResources` is still read; `global.neuralTts` takes precedence per field.
+
+Memory grows with the number of voices a language loads. A language with many voices, such as `en_us` with every English voice, requires its own `resources` above the defaults.
+
+```yaml
+global:
+  ttsLanguages:
+    - name: "en_us"
+      voices:
+        - name: "chris"
+      resources:
+        requests: { memory: "14Gi" }
+        limits: { memory: "20Gi" }
+```
 
 **GPU transcribe pods.** With GPU on, transcribe-realtime and transcribe-batch request `global.gpu.<transcribeRealtime|transcribeBatch>.resources.requests` (default `3000m` / `10Gi` and `5000m` / `14Gi`) regardless of `enforceReservations`. The built-in default limits apply to CPU pods only; set GPU pod limits with `global.gpu.<service>.resources.limits`, or `global.<service>.resources.limits` (CPU and GPU pods). The `nvidia.com/gpu` limit is always set.
 
@@ -1105,12 +1142,13 @@ With `global.keda.enabled: true`, the speech chart renders a KEDA `ScaledObject`
 | `global.keda.nameSuffix` | Suffix for ScaledObject names, e.g. `-scaler` | `""` |
 | `global.keda.query.orVectorZero` | Query `sum(m{...} or vector(0))` so a missing series reads as 0 | `true` |
 | `global.keda.query.selector` | `app`, `namespace` or `appAndNamespace`. Empty: `app` for per-language services, `namespace` for the rest | `""` |
-| `global.keda.fallback.replicas` | Fallback replica count. The `fallback` block renders only when this or `fallbackReplicas` is set | `""` |
+| `global.keda.fallback.enabled` | Default fallback for scalers without fallback replicas: `minReplicas` with `currentReplicasIfHigher`. See **Fallback** | `true` |
+| `global.keda.fallback.replicas` | Fallback replica count; takes precedence over the `minReplicas` default | `""` |
 | `global.keda.fallback.failureThreshold` | Consecutive failed queries before fallback | `3` |
 | `global.keda.fallback.behavior` | `static` (empty), `currentReplicas`, `currentReplicasIfHigher` or `currentReplicasIfLower`. See **Fallback** | `""` |
-| `global.keda.requireFallback` | Fail the render when a scaler has no fallback replicas | `false` |
+| `global.keda.requireFallback` | Fail the render when a scaler has no fallback | `false` |
 
-Per-service fields go under `global.<service>.autoscaling`; per-language under `asrLanguages[].services.<service>.autoscaling` or `autoscaling` on an `itnLanguages` / `ttsLanguages` entry. Language wins over service, which wins over `global.keda`.
+Per-service fields go under `global.<service>.autoscaling`; per-language under `asrLanguages[].services.<service>.autoscaling` or `autoscaling` on an `itnLanguages` / `ttsLanguages` entry. Language takes precedence over service, which takes precedence over `global.keda`.
 
 | Field | Description |
 |-------|-------------|
@@ -1122,10 +1160,10 @@ Per-service fields go under `global.<service>.autoscaling`; per-language under `
 | `pendingMetric`, `pendingSelector`, `pendingSelectorLabels` | Adds `+ sum(<pendingMetric>{...})` to the query |
 | `extraTriggers` | List of `{metric, threshold, selector, selectorLabels, orVectorZero, metricName, metricType}`; one trigger per entry |
 | `query` | Replaces the generated primary query |
-| `fallbackReplicas`, `failureThreshold`, `fallbackBehavior`, `pollingInterval`, `cooldownPeriod`, `scaleDownStabilizationSeconds` | As in `global.keda` (`fallbackBehavior` = `fallback.behavior`) |
+| `fallbackReplicas`, `failureThreshold`, `fallbackBehavior`, `fallbackEnabled`, `pollingInterval`, `cooldownPeriod`, `scaleDownStabilizationSeconds` | As in `global.keda` (`fallbackBehavior` = `fallback.behavior`, `fallbackEnabled` = `fallback.enabled`) |
 | `pausedReplicas` | Pause the scaler at this replica count |
 
-**Selector.** The query is `sum(<metric>{<selector>})`. `app` matches `app="<deployment>"`; `namespace` matches the release namespace; `selectorLabels` is a label map in which `$(deployment)`, `$(namespace)` and `$(language)` are substituted. asr, transcribeRealtime, transcribeBatch and neuralTts default to `app`; itn defaults to `namespace` because its default metric comes from the transcribe pods. `namespace` on a per-language service with more than one language fails the render.
+**Selector.** The query is `sum(<metric>{<selector>})`. `app` matches `app="<deployment>"`; `namespace` matches the release namespace; `selectorLabels` is a label map in which `$(deployment)`, `$(namespace)` and `$(language)` are substituted. asr, transcribeRealtime, transcribeBatch and neuralTts default to `app`; itn defaults to `namespace` because its default metric comes from the transcribe pods. With more than one language, a per-language service requires `app`, `appAndNamespace`, `selectorLabels` or its own `query`.
 
 **Pending requests.** `pendingMetric: voice_metrics_transcribe_batch_pending_requests` adds the voice-metrics pending gauge, which clients set by POSTing to `/api/v1/pending-requests` and which holds its last value. The gauge has no language label, so it is only allowed with a single language; `pendingSelector` defaults to `namespace`.
 
@@ -1151,7 +1189,9 @@ This metric requires Prometheus to scrape RabbitMQ's per-queue endpoint, `/metri
 - `currentReplicasIfHigher` (recommended, with `replicas` = `minReplicas`): the current count, or `replicas` if higher.
 - `currentReplicasIfLower`: the current count, or `replicas` if lower.
 
-`behavior` requires KEDA 2.17+; 2.20.1+ is recommended for scalers with more than one trigger. The render fails on an unknown value or when `behavior` is set without fallback replicas.
+With `fallback.enabled: true` (the default), a scaler without `replicas` or `fallbackReplicas` gets a fallback of its `minReplicas` with `currentReplicasIfHigher`, or with `behavior` when set. Fallback requires the `AverageValue` metric type, so a scaler with a `Value` or `Utilization` trigger gets no default fallback. A scaler with `replicas` or `fallbackReplicas` set uses them as given.
+
+`behavior` requires KEDA 2.17+; 2.20.1+ is recommended for scalers with more than one trigger. With KEDA older than 2.17, set `fallback.enabled: false`. The render fails on an unknown value, or when `behavior` is set with `fallback.enabled: false` and no fallback replicas.
 
 ```yaml
 global:
@@ -1199,7 +1239,7 @@ With `global.podDisruptionBudget.enabled: true`, the speech chart renders a `pol
 | `minAvailable` / `maxUnavailable` | Integer or percentage (e.g. `"50%"`). Set one per level; both fails the render. `minAvailable: 1` when neither is set | not set |
 | `unhealthyPodEvictionPolicy` | `IfHealthyBudget` or `AlwaysAllow`; omitted when empty | not set |
 
-Fields can be set at `global.podDisruptionBudget`, `global.<service>.podDisruptionBudget`, and per language (`asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.podDisruptionBudget`, or `podDisruptionBudget` on an `itnLanguages` / `ttsLanguages` entry). The most specific wins; `minAvailable` and `maxUnavailable` are taken together from the most specific level that sets either. The legacy `lumenvox-speech.transcribeBatch.podDisruptionBudget` is still read when its `enabled` is `true`, with lower precedence.
+Fields can be set at `global.podDisruptionBudget`, `global.<service>.podDisruptionBudget`, and per language (`asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.podDisruptionBudget`, or `podDisruptionBudget` on an `itnLanguages` / `ttsLanguages` entry). The most specific takes precedence; `minAvailable` and `maxUnavailable` are taken together from the most specific level that sets either. The legacy `lumenvox-speech.transcribeBatch.podDisruptionBudget` is still read when its `enabled` is `true`, with lower precedence.
 
 ```yaml
 global:
@@ -1231,7 +1271,7 @@ With `global.podMonitor.enabled: true`, the speech chart renders a `monitoring.c
 | `interval` / `scrapeTimeout` | Duration such as `15s`; omitted when empty | not set |
 | `labels` | Labels added to each PodMonitor to match the Prometheus `podMonitorSelector` (kube-prometheus-stack: `release: <release name>`) | `{}` |
 
-Fields can be set at `global.podMonitor`, `global.<service>.podMonitor`, and per language (`asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.podMonitor`, or `podMonitor` on an `itnLanguages` / `ttsLanguages` entry). The most specific wins; `labels` merge by key.
+Fields can be set at `global.podMonitor`, `global.<service>.podMonitor`, and per language (`asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>.podMonitor`, or `podMonitor` on an `itnLanguages` / `ttsLanguages` entry). The most specific takes precedence; `labels` merge by key.
 
 ```yaml
 global:
@@ -1251,12 +1291,13 @@ Keep the scrape interval close to the KEDA polling interval.
 
 ### Shutdown Drain Time
 
-On termination, `asr`, `transcribeRealtime`, `transcribeBatch`, `session` and `lumenvoxApi` stop accepting work and finish in-flight requests until the drain time (`DRAIN_TIMEOUT_SECONDS`) or `terminationGracePeriodSeconds` (300 s) expires, whichever is first. Requests still running are lost.
+On termination, `asr`, `transcribeRealtime`, `transcribeBatch`, `session`, `lumenvoxApi`, `vad`, `itn` and `grammar` stop accepting work and finish in-flight requests until the drain time (`DRAIN_TIMEOUT_SECONDS`) or `terminationGracePeriodSeconds` (300 s; 165 s for `vad`; 90 s for `itn` and `grammar`) expires, whichever is first. Requests still running are lost.
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `global.<service>.drainTimeoutSeconds` | Drain time in whole seconds. Sets `DRAIN_TIMEOUT_SECONDS` and raises `terminationGracePeriodSeconds` to at least 15 s `preStop` + drain + 30 s | not set (app default; 30 s for transcribe-batch on 8.0) |
-| `asrLanguages[].services.<asr\|transcribeRealtime\|transcribeBatch>.drainTimeoutSeconds` | Per language; overrides `global.<service>` | not set |
+| `global.<service>.drainTimeoutSeconds` | Drain time in whole seconds. Sets `DRAIN_TIMEOUT_SECONDS` and raises `terminationGracePeriodSeconds` to at least 15 s `preStop` + drain + 30 s | not set (app default: 60 s for itn, 30 s for grammar; 30 s for transcribe-batch on 8.0) |
+| `asrLanguages[].services.<asr\|transcribeRealtime\|transcribeBatch>.drainTimeoutSeconds` | Per language; takes precedence over `global.<service>` | not set |
+| `itnLanguages[].drainTimeoutSeconds` | Per ITN language; takes precedence over `global.itn` | not set |
 
 ```yaml
 global:
@@ -1266,7 +1307,7 @@ global:
     drainTimeoutSeconds: 120    # terminationGracePeriodSeconds stays 300
 ```
 
-> **Note**: 8.0 images read `DRAIN_TIMEOUT_SECONDS` in transcribe-batch only; the other services from 8.1.0. Size the drain time to the longest request to finish. Node removal waits for the drain, bounded by the Karpenter NodePool `terminationGracePeriod` or the drain timeout.
+> **Note**: 8.0 images read `DRAIN_TIMEOUT_SECONDS` in transcribe-batch only; vad from 8.1.2, and the other services from 8.1.0. A vad session stays on the pod that answered its first CPA/AMD request, so its later requests are served only until that pod exits. Size the drain time to the longest request to finish. Node removal waits for the drain, bounded by the Karpenter NodePool `terminationGracePeriod` or the drain timeout.
 
 ### Scheduler Configuration
 
@@ -1296,7 +1337,7 @@ The common and speech Deployments accept the following scheduling fields. Each r
 **Overrides.** Each field can also be set under `global.<service>` (e.g. `global.grammar.nodeSelector`) and per language under `global.asrLanguages[].services.<asr|transcribeRealtime|transcribeBatch>` or on an `itnLanguages` / `ttsLanguages` entry. `<service>` is one of: `asr`, `transcribeRealtime`, `transcribeBatch`, `itn`, `neuralTts`, `tts`, `grammar`, `vad`, `session`, `lumenvoxApi`, `lid`, `nlu`, `neuron`, `diarization`, `reportingApi`, `adminPortal`, `archive`, `binaryStorage`, `configuration`, `deploymentPortal`, `deployment`, `fileStore`, `license`, `managementApi`, `resource`.
 
 - `nodeSelector`, `affinity`, `tolerations`, `priorityClassName`: the most specific level that sets the key replaces the others; `{}`, `[]` or `""` clears a wider setting.
-- `podAnnotations`: merged by key, most specific wins. `prometheus.io/scrape`, `prometheus.io/port` and service mesh annotations are reserved; setting one fails the render.
+- `podAnnotations`: merged by key; the most specific takes precedence. `prometheus.io/scrape`, `prometheus.io/port` and service mesh annotations are reserved; setting one fails the render.
 - `topologySpread`: resolved per field (language, service, `global.lumenvox.topologySpread`). For asr, `global.lumenvox.decodeTopologySpread` is read before `global.lumenvox.topologySpread`.
 - GPU tolerations: `global.gpu.<service>.tolerations` (or `services.<service>.gpu.tolerations` per language) replaces the default pair; `[]` removes it. Set it when GPU nodes use a different taint, e.g. `sku=gpu:NoSchedule` on AKS.
 
