@@ -7,6 +7,43 @@ entries:
         - name: cloud-init-tools
           image: lumenvox/cloud-init-tools:8.1
     apiVersion: v2
+    appVersion: 8.1.2
+    created: "2026-12-10T20:37:37.751691139Z"
+    dependencies:
+    - condition: global.enabled.lumenvoxVb
+      name: lumenvox-vb
+      repository: https://lumenvox.github.io/helm-charts
+      version: 8.1.1
+    - condition: global.enabled.lumenvoxCommon
+      name: lumenvox-common
+      repository: https://lumenvox.github.io/helm-charts
+      version: 8.1.2
+    - condition: global.enabled.lumenvoxSpeech
+      name: lumenvox-speech
+      repository: https://lumenvox.github.io/helm-charts
+      version: 8.1.2
+    - condition: global.enabled.externalServices
+      name: lumenvox-external-services
+      repository: https://lumenvox.github.io/helm-charts
+      version: 8.1.1
+    - condition: global.enabled.otelCollector
+      name: lumenvox-otel-collector
+      repository: https://lumenvox.github.io/helm-charts
+      version: 8.1.0
+    description: LumenVox Helm chart for Kubernetes
+    digest: 3c767ef64394e7375e2066c091c2d6a2e3b58f72df06d43c3a966eadea056a5b
+    home: https://lumenvox.com
+    name: lumenvox
+    type: application
+    urls:
+    - https://github.com/lumenvox/helm-charts/releases/download/lumenvox-8.1.2/lumenvox-8.1.2.tgz
+    version: 8.1.2
+  - annotations:
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: cloud-init-tools
+          image: lumenvox/cloud-init-tools:8.1
+    apiVersion: v2
     appVersion: 8.1.1
     created: "2026-11-20T17:55:54.762180238Z"
     dependencies:
