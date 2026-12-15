@@ -222,13 +222,13 @@ tts:
   watermarking:
     enabled: true
     level: strict
-  # Optional: override neural-tts resources. Defaults:
+  # Optional: override neural-tts resources. When not set, platform "cloud" uses limits cpu: 3000m, memory: 20000Mi
   #  requests:
-  #    cpu: 3000m
-  #    memory: 2000Mi
-  #  limits:
-  #    cpu: 3200m
+  #    cpu: 2000m
   #    memory: 4000Mi
+  #  limits:
+  #    cpu: 3000m
+  #    memory: 8000Mi
   neuralTtsResources: {}
 
 lumenvoxApi:
