@@ -3368,6 +3368,50 @@ entries:
         - name: vad
           image: lumenvox/vad:8.1
     apiVersion: v2
+    appVersion: 8.1.3
+    created: "2026-12-15T20:16:20.963764361Z"
+    description: LumenVox Speech Helm chart for Kubernetes
+    digest: dfd2b1dec95468b39ddb84b7cd8958546f16cc4682a47f132d81407837af3303
+    home: https://lumenvox.com
+    name: lumenvox-speech
+    type: application
+    urls:
+    - https://github.com/lumenvox/helm-charts/releases/download/lumenvox-speech-8.1.3/lumenvox-speech-8.1.3.tgz
+    version: 8.1.3
+  - annotations:
+      artifacthub.io/containsSecurityUpdates: "true"
+      artifacthub.io/images: |
+        - name: asr
+          image: lumenvox/asr:8.1
+        - name: diarization
+          image: lumenvox/diarization:8.1
+        - name: cloud-init-tools
+          image: lumenvox/cloud-init-tools:8.1
+        - name: cloud-logging-sidecar
+          image: lumenvox/cloud-logging-sidecar:8.1
+        - name: grammar
+          image: lumenvox/grammar:8.1
+        - name: itn
+          image: lumenvox/itn:8.1
+        - name: lid
+          image: lumenvox/lid:8.1
+        - name: lumenvox-api
+          image: lumenvox/lumenvox-api:8.1
+        - name: neural-tts
+          image: lumenvox/neural-tts:8.1
+        - name: neuron
+          image: lumenvox/neuron:8.1
+        - name: nlu
+          image: lumenvox/nlu:8.1
+        - name: reporting-api
+          image: lumenvox/reporting-api:8.1
+        - name: session
+          image: lumenvox/session:8.1
+        - name: tts
+          image: lumenvox/tts:8.1
+        - name: vad
+          image: lumenvox/vad:8.1
+    apiVersion: v2
     appVersion: 8.1.2
     created: "2026-12-10T20:10:55.73731836Z"
     description: LumenVox Speech Helm chart for Kubernetes
