@@ -78,7 +78,7 @@ For typical deployments, enable `lumenvoxSpeech` along with `lumenvoxCommon`.
 
 | Parameter      | Description                                                                                                                 | Default    |
 |----------------|-----------------------------------------------------------------------------------------------------------------------------|------------|
-| `platform`     | Cluster platform: `cloud` or `minikube`. Used for persistent volume setup.                                                 | `minikube` |
+| `platform`     | Cluster platform: `cloud` or `minikube`. Used for persistent volume setup and resource sizing.                              | `minikube` |
 | `provider`     | Platform provider: used for provider-specific optimizations. Currently only used for AWS EFS; specify `"aws"` in this case. | `""`       |
 | `volumeRoot`   | Root of persistent data location. To specify the root of the file system, use `"/."`                                        | `"/data"`  |
 | `volumeServer` | IP address of persistent data filesystem. Ignored for minikube.                                                             | `""`       |
@@ -926,9 +926,9 @@ This removes all Kubernetes resources associated with the chart. Note that:
 # Operational Notes
 ## Image Versioning
 
-LumenVox images use `MAJOR.MINOR.PATCH` semantic versioning. By default, the chart matches the major and minor versions while pulling the most recent patch version. For example, a tag of `:8.0` will pull the latest `8.0.x` patch version.
+LumenVox images use `MAJOR.MINOR.PATCH` semantic versioning. By default, the chart matches the major and minor versions while pulling the most recent patch version. For example, a tag of `:8.1` will pull the latest `8.1.x` patch version.
 
-**Default Behavior**: The default configuration (`tag: ":8.0"`) automatically pulls the latest patch releases. This is recommended for most deployments, as patch releases only fix bugs and never introduce breaking changes.
+**Default Behavior**: The default configuration (`tag: ":8.1"`) automatically pulls the latest patch releases. This is recommended for most deployments, as patch releases only fix bugs and never introduce breaking changes.
 
 ### Controlling Image Updates
 
@@ -1079,7 +1079,7 @@ Built-in defaults (CPU / memory):
 | `vad` | `200m` / `400Mi` | `2500m` / `1500Mi` |
 | `session` | `200m` / `400Mi` | `700m` / `800Mi` |
 | `lumenvoxApi` | `300m` / `600Mi` | `1750m` / `1200Mi` |
-| `neuralTts` | `3000m` / `2000Mi` | `3200m` / `4000Mi` |
+| `neuralTts` | `2000m` / `4000Mi` | `3000m` / `8000Mi` (`20000Mi` on platform `cloud`) |
 | `tts` | `5m` / `30Mi` | `100m` / `50Mi` |
 | `lid` | `4` / `512Mi` | `4` / `1536Mi` |
 | `diarization` | `4` / `768Mi` | `4` / `2Gi` |
@@ -1111,19 +1111,19 @@ global:
       limits: { cpu: "1000m", memory: "500Mi" }
 ```
 
-`neural-tts` always renders requests (default `3000m` / `2000Mi`) and limits (default `3200m` / `4000Mi`), set with `global.neuralTts.resources`, or per language with `resources` on a `ttsLanguages` entry. The deprecated speech-chart key `tts.neuralTtsResources` is still read; `global.neuralTts` takes precedence per field.
-
-Memory grows with the number of voices a language loads. A language with many voices, such as `en_us` with every English voice, requires its own `resources` above the defaults.
+`neural-tts` always renders requests (default `2000m` / `4000Mi`) and limits (default `3000m` / `8000Mi`, `20000Mi` on platform `cloud`), set with `global.neuralTts.resources`, or per language with `resources` on a `ttsLanguages` entry. The deprecated speech-chart key `tts.neuralTtsResources` is still read; `global.neuralTts` takes precedence per field.
 
 ```yaml
 global:
+  neuralTts:
+    resources:
+      requests: { cpu: "3000m" }
   ttsLanguages:
     - name: "en_us"
       voices:
         - name: "chris"
       resources:
-        requests: { memory: "14Gi" }
-        limits: { memory: "20Gi" }
+        requests: { memory: "16Gi" }   # cpu from global.neuralTts
 ```
 
 **GPU transcribe pods.** With GPU on, transcribe-realtime and transcribe-batch request `global.gpu.<transcribeRealtime|transcribeBatch>.resources.requests` (default `3000m` / `10Gi` and `5000m` / `14Gi`) regardless of `enforceReservations`. The built-in default limits apply to CPU pods only; set GPU pod limits with `global.gpu.<service>.resources.limits`, or `global.<service>.resources.limits` (CPU and GPU pods). The `nvidia.com/gpu` limit is always set.

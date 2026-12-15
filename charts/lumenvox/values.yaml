@@ -452,8 +452,8 @@ global:
   #   3. the built-in default, only when its flag is true: enforceReservations for
   #      requests, enforceLimits for limits
   # "" omits a field. A limit without a request makes Kubernetes request the limit.
-  # neural-tts always renders its defaults (requests 3000m / 2000Mi, limits 3200m /
-  # 4000Mi); tts.neuralTtsResources (speech chart) is
+  # neural-tts always renders its defaults (requests 2000m / 4000Mi, limits 3000m /
+  # 8000Mi or 20000Mi on platform cloud); tts.neuralTtsResources (speech chart) is
   # deprecated in favour of global.neuralTts.resources.
   #
   #   asr:
