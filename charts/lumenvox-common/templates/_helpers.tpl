@@ -706,6 +706,36 @@ Usage:
 {{- end }}
 {{- end }}
 
+{{- /* One Ion TTS package reference: ion_tts_<prefix><name>-<version>. Entries are
+a name or a map with name and an optional version. */}}
+{{- define "lumenvox-speech.ionTtsPackage" }}
+{{- $name := .entry }}
+{{- $version := .version }}
+{{- if kindIs "map" .entry }}
+{{- $name = .entry.name }}
+{{- $version = .entry.version | default .version }}
+{{- end }}
+{{- printf "ion_tts_%s%s-%v" .prefix $name $version }}
+{{- end }}
+
+{{- define "lumenvox-speech.CLUSTER_LANGUAGES__ION_TTS_PACKAGES" }}
+{{- $ion := .Values.global.ionTts }}
+{{- $packages := list (printf "ion_tts_engine-%v" $ion.version) (printf "ion_tts_voices-%v" $ion.version) }}
+{{- range $ion.languages }}
+{{- $packages = append $packages (include "lumenvox-speech.ionTtsPackage" (dict "entry" . "prefix" "lang_" "version" $ion.version)) }}
+{{- end }}
+{{- join ";" $packages }}
+{{- end }}
+
+{{- define "lumenvox-speech.CLUSTER_LANGUAGES__ION_TTS_VOICES" }}
+{{- $ion := .Values.global.ionTts }}
+{{- $voices := list }}
+{{- range $ion.voices }}
+{{- $voices = append $voices (include "lumenvox-speech.ionTtsPackage" (dict "entry" . "prefix" "" "version" $ion.version)) }}
+{{- end }}
+{{- join ";" $voices }}
+{{- end }}
+
 {{- define "lumenvox-vb.CLUSTER_LANGUAGES__VB_ACTIVE" }}
 {{- $listStarted := false }}
 {{- range .Values.global.vbLanguages }}

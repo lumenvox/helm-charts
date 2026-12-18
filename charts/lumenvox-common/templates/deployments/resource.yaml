@@ -117,6 +117,16 @@ spec:
             {{- end }}
             {{- end }}
             {{- end }}
+            {{- if and .Values.global.enabled.lumenvoxSpeech .Values.global.ionTts }}
+            {{- if .Values.global.ionTts.languages }}
+            - name: CLUSTER_LANGUAGES__ION_TTS_PACKAGES
+              value: '{{ template "lumenvox-speech.CLUSTER_LANGUAGES__ION_TTS_PACKAGES" . }}'
+            {{- end }}
+            {{- if .Values.global.ionTts.voices }}
+            - name: CLUSTER_LANGUAGES__ION_TTS_VOICES
+              value: '{{ template "lumenvox-speech.CLUSTER_LANGUAGES__ION_TTS_VOICES" . }}'
+            {{- end }}
+            {{- end }}
             {{- if or (and .Values.global.enabled.lumenvoxSpeech .Values.global.enableDiarization) .Values.global.enabled.lumenvoxVb }}
             - name: CLUSTER_LANGUAGES__VB_ACTIVE
               value: '{{ template "lumenvox-vb.CLUSTER_LANGUAGES__VB_ACTIVE" . }}'
