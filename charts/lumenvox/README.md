@@ -469,6 +469,31 @@ global:
         - name: "chris"
 ```
 
+### Ion TTS
+
+| Parameter                  | Description                                       | Default |
+|----------------------------|---------------------------------------------------|---------|
+| `global.ionTts.version`    | Version of every Ion TTS package                  | `"8.2"` |
+| `global.ionTts.languages`  | Languages, one `ion_tts_lang_<name>` package each | `[]`    |
+| `global.ionTts.voices`     | Voices, one `ion_tts_<name>` package each         | `[]`    |
+
+When `languages` is set, the resource service receives `CLUSTER_LANGUAGES__ION_TTS_PACKAGES` (`ion_tts_engine`, `ion_tts_voices` and each language). When `voices` is set, the resource service, admin portal and deployment portal receive `CLUSTER_LANGUAGES__ION_TTS_VOICES`. A language or voice entry is a name, or a map with `name` and `version`; the entry's version takes precedence over `global.ionTts.version`. The Ion TTS service only starts with packages whose major version is within its supported range.
+
+**Example:**
+
+```yaml
+global:
+  ionTts:
+    version: "8.2"
+    languages:
+      - "en"
+      - name: "es"
+        version: "8.2.1"
+    voices:
+      - "en_us_faith"
+      - "es_us_camila"
+```
+
 ### VB (Voice Biometrics)
 
 | Parameter                 | Description                     | Default    |

@@ -601,6 +601,25 @@ global:
   neuralttsDefaultVersion: "8"
   ttsDefaultVersion: "1.0"
   vbDefaultVersion: "2.1.15"
+  # Ion TTS packages the resource service downloads.
+  # CLUSTER_LANGUAGES__ION_TTS_PACKAGES lists ion_tts_engine, ion_tts_voices and
+  # ion_tts_lang_<language>, and renders only when languages is set.
+  # CLUSTER_LANGUAGES__ION_TTS_VOICES lists ion_tts_<voice>, and renders only when
+  # voices is set. Every package uses `version`. An entry is a name, or a map with
+  # name and version; an entry's version takes precedence. The Ion TTS service only
+  # starts with packages whose major version is within its supported range. e.g.:
+  #   ionTts:
+  #     languages:
+  #       - "en"
+  #       - name: "es"
+  #         version: "8.2.1"
+  #     voices:
+  #       - "en_us_faith"
+  #       - "es_us_camila"
+  ionTts:
+    version: "8.2"
+    languages: []
+    voices: []
   lidVersion: "2.0.0"
   # Versions of the shared model packages the resource manager downloads.
   # Override any of these to pin a specific package version. These must stay
